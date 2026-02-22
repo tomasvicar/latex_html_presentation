@@ -1,0 +1,188 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# LaTeX auxiliary files
+*.aux
+*.lof
+*.log
+*.lot
+*.fls
+*.out
+*.toc
+*.fmt
+*.fot
+*.cb
+*.cb2
+.*.lb
+
+# LaTeX intermediate files
+*.dvi
+*.xdv
+*-converted-to.*
+
+# LaTeX bibliography files
+*.bbl
+*.bcf
+*.blg
+*-blx.aux
+*-blx.bib
+*.run.xml
+
+# LaTeX build tool files
+*.fdb_latexmk
+*.synctex
+*.synctex(busy)
+*.synctex.gz
+*.synctex.gz(busy)
+*.pdfsync
+
+# LaTeX makeindex files
+*.idx
+*.ilg
+*.ind
+
+# LaTeX hyperref
+*.out
+
+# LaTeX beamer
+*.nav
+*.pre
+*.snm
+*.vrb
+
+# LaTeX changes
+*.soc
+
+# LaTeX comment
+*.cut
+
+# LaTeX endfloat
+*.ttt
+*.fff
+
+# LaTeX fixme
+*.lox
+
+# LaTeX acronyms
+*.acn
+*.acr
+*.glg
+*.glo
+*.gls
+*.glsdefs
+*.lzo
+*.lzs
+*.slg
+*.slo
+*.sls
+
+# LaTeX gnuplottex
+*-gnuplottex-*
+
+# LaTeX glossaries
+*.alg
+*.ist
+
+# LaTeX gnuplot
+*.gnuplot
+*.table
+
+# LaTeX latexindent
+indent.log
+
+# LaTeX listings
+*.lol
+
+# LaTeX minitoc
+*.maf
+*.mlf
+*.mlt
+*.mtc[0-9]*
+*.slf[0-9]*
+*.slt[0-9]*
+*.stc[0-9]*
+
+# LaTeX minted
+_minted*
+*.pyg
+
+# LaTeX morewrites
+*.mw
+
+# LaTeX nomencl
+*.nlg
+*.nlo
+*.nls
+
+# LaTeX pax
+*.pax
+
+# LaTeX pdfpcnotes
+*.pdfpc
+
+# LaTeX sagetex
+*.sagetex.sage
+*.sagetex.py
+*.sagetex.scmd
+
+# LaTeX scrwfile
+*.wrt
+
+# LaTeX svg
+svg-inkscape/
+
+# LaTeX sympy
+*.sout
+*.sympy
+sympy-plots-for-*.tex/
+
+# LaTeX pdfcomment
+*.upa
+*.upb
+
+# LaTeX pythontex
+*.pytxcode
+pythontex-files-*/
+
+# LaTeX tcolorbox
+*.listing
+
+# LaTeX thmtools
+*.thm
+
+# LaTeX TikZ & PGF
+*.dpth
+*.md5
+*.auxlock
+
+# LaTeX todonotes
+*.tdo
+
+# LaTeX vhistory
+*.hst
+*.ver
+
+# LaTeX xindy
+*.xdy
+
+# LaTeX xmpincl
+*.xmpi
+
+# LaTeX xypic
+*.xyc
+
+# LaTeX backup files
+*~
+*.backup
+*.bak
+
+# OS files
+.DS_Store
+Thumbs.db

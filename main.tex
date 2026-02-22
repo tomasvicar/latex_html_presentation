@@ -1,0 +1,124 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{epstopdf} % Automatically convert EPS to PDF for pdflatex
+\usepackage{amsmath} % For mathematical equations
+
+\title{Sample Document}
+\author{Tomáš Vičar}
+\date{January 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This is a simple example document demonstrating basic LaTeX features including sections, lists, equations, and references.
+\end{abstract}
+
+\section{Introduction 2}
+
+This is the introduction section. LaTeX is a powerful typesetting system widely used for technical and scientific documents. It allows you to focus on content while the system handles formatting.
+
+\section{Mathematical Equations}
+
+Here's an inline equation: $E = mc^2$. And here's a displayed equation:
+
+\begin{equation}
+    \int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}
+    \label{eq:gaussian}
+\end{equation}
+
+We can reference Equation \ref{eq:gaussian} later in the text.
+\section{Sections and Subsections}
+Here is recipes for making apple cake:
+\subsection{Ingredients}
+\begin{itemize}
+    \item 2 cups of flour
+    \item 1 cup of sugar
+    \item 1/2 cup of butter
+    \item 2 apples, peeled and sliced
+    \item 1 teaspoon of baking powder
+    \item 1/2 teaspoon of cinnamon
+    \item 1/4 teaspoon of salt
+    \item 2 eggs
+    \item 1/2 cup of milk
+    \item 1 teaspoon of vanilla extract
+\end{itemize}
+
+Here is recepy for onion cake:
+\begin{itemize}
+    \item 2 onions
+    \item 3 eggs
+    \item 1 cup of flour
+    \item 1/2 cup of milk
+    \item 1/4 cup of oil
+    \item 1 teaspoon of baking powder
+    \item Salt and pepper to taste
+\end{itemize}
+
+\section{Lists}
+
+\subsection{Itemized List}
+
+\begin{itemize}
+    \item First item
+    \item Second item
+    \item Third item with a nested list:
+    \begin{itemize}
+        \item Nested item 1
+        \item Nested item 2
+    \end{itemize}
+\end{itemize}
+
+\subsection{Enumerated List}
+
+\begin{enumerate}
+    \item First numbered item
+    \item Second numbered item
+    \item Third numbered item
+\end{enumerate}
+
+\section{Tables and Figures}
+
+Figure \ref{fig:example} shows an example image.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.6\textwidth]{example-image}
+\caption{Ukázkový obrázek}
+\label{fig:example}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\textwidth]{test.eps}
+\caption{Test EPS souboru}
+\label{fig:eps-test}
+\end{figure}
+
+Table \ref{tab:example} shows a simple example.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Column 1} & \textbf{Column 2} & \textbf{Column 3} \\
+\hline
+A & B & C \\
+\hline
+1 & 2 & 3 \\
+\hline
+X & Y & Z \\
+\hline
+\end{tabular}
+\caption{Example table with data}
+\label{tab:example}
+\end{table}
+
+\section{Conclusion}
+
+This document demonstrates basic LaTeX features. You can extend it with more packages and advanced formatting as needed.
+
+test test test
+
+\end{document}

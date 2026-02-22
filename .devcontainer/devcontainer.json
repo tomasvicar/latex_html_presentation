@@ -1,0 +1,22 @@
+{
+  "name": "latex-python",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "James-Yu.latex-workshop",
+        "GitHub.copilot",
+        "GitHub.copilot-chat"
+      ],
+      "settings": {
+        "locale": "en"
+      }
+    }
+  },
+  "postCreateCommand": "uv sync && latexmk -v && pdflatex --version",
+  "remoteUser": "vscode"
+}

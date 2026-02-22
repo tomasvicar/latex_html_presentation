@@ -1,0 +1,28 @@
+<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="400" height="300" fill="#f0f0f0"/>
+  
+  <!-- Sun -->
+  <circle cx="80" cy="80" r="40" fill="#FFD700"/>
+  
+  <!-- House -->
+  <rect x="150" y="150" width="150" height="120" fill="#8B4513"/>
+  
+  <!-- Roof -->
+  <polygon points="150,150 225,100 300,150" fill="#B22222"/>
+  
+  <!-- Door -->
+  <rect x="200" y="200" width="50" height="70" fill="#654321"/>
+  
+  <!-- Window -->
+  <rect x="170" y="170" width="30" height="30" fill="#87CEEB"/>
+  <rect x="250" y="170" width="30" height="30" fill="#87CEEB"/>
+  
+  <!-- Ground -->
+  <rect y="270" width="400" height="30" fill="#228B22"/>
+  
+  <!-- Text -->
+  <text x="200" y="290" font-family="Arial" font-size="16" fill="#333" text-anchor="middle">
+    Ukázkový obrázek
+  </text>
+</svg>
