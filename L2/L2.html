@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2 -- Performance evaluation</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --paper: #ffffff;
+      --ink: #202532;
+      --muted: #5b6478;
+      --accent: #0f6cbf;
+      --accent-soft: #dbeeff;
+      --edge: #d7ddea;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, #e7f0ff 0%, transparent 45%),
+        radial-gradient(circle at 90% 100%, #e5f6f1 0%, transparent 40%),
+        var(--bg);
+      min-height: 100vh;
+    }
+
+    .deck-shell {
+      width: min(1100px, 96vw);
+      margin: 1rem auto;
+      padding: 0.8rem;
+      border: 1px solid var(--edge);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(4px);
+      box-shadow: 0 18px 50px rgba(16, 43, 73, 0.12);
+    }
+
+    .deck-shell:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      border-radius: 0;
+      border: none;
+      padding: 0.8rem;
+    }
+
+    .deck-shell:fullscreen .deck-stage {
+      min-height: calc(100vh - 8.5rem);
+    }
+
+    .deck-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 0.8rem;
+      padding: 0.2rem 0.2rem 0.4rem;
+    }
+
+    .deck-stage {
+      background: var(--paper);
+      border: 1px solid var(--edge);
+      border-radius: 14px;
+      min-height: min(72vh, 780px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: clamp(1rem, 2.6vw, 2.2rem);
+      overflow-y: auto;
+      display: none;
+    }
+
+    .slide.active { display: block; }
+
+    h1, h2, h3 { margin: 0.2rem 0 0.7rem; line-height: 1.2; }
+    h1 { font-size: clamp(1.7rem, 3.2vw, 2.8rem); }
+    h2 { font-size: clamp(1.35rem, 2.4vw, 2rem); }
+    h3 { font-size: clamp(1.1rem, 2vw, 1.4rem); }
+
+    p, li { font-size: clamp(0.94rem, 1.25vw, 1.06rem); line-height: 1.45; }
+    ul, ol { margin: 0.4rem 0 0.8rem 1.2rem; }
+
+    .small { font-size: 0.92rem; color: var(--muted); }
+    .tiny { font-size: 0.82rem; color: var(--muted); }
+
+    .center { text-align: center; }
+
+    .chip {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid #c2dcfb;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      padding: 0.1rem 0.6rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .columns {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+
+    .columns-60-40 {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1.45fr 1fr;
+      align-items: start;
+    }
+
+    .img-box {
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      padding: 0.35rem;
+      background: #fafcff;
+      margin: 0.2rem 0 0.6rem;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .deck-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 0.8rem;
+      flex-wrap: wrap;
+    }
+
+    .deck-foot-left,
+    .deck-foot-right {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    button,
+    .action-link {
+      border: 1px solid #afbdd6;
+      background: #f5f9ff;
+      color: #163a67;
+      border-radius: 8px;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+
+    button:hover,
+    .action-link:hover { background: #e9f2ff; }
+    button:disabled,
+    .action-link.disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    #slideCounter {
+      min-width: 5.5rem;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    a { color: #0c5fa7; }
+
+    @media (max-width: 860px) {
+      .columns, .columns-60-40 { grid-template-columns: 1fr; }
+      .deck-stage { min-height: 78vh; }
+      .deck-shell { width: 98vw; margin: 0.4rem auto; }
+      .deck-head { font-size: 0.82rem; }
+      .deck-foot {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-shell">
+    <div class="deck-head">
+      <div id="sectionLabel">Section</div>
+      <div>Machine Learning (MPA-MLR)</div>
+    </div>
+
+    <main id="deck" class="deck-stage">
+      <section class="slide" data-section="Title">
+        <div class="chip">Lecture 2</div>
+        <h1>2 -- Performance evaluation</h1>
+        <p class="small"><strong>Machine Learning (MPA-MLR)</strong></p>
+        <p>Tomas Vicar</p>
+        <p>Department of Biomedical Engineering,<br>FEEC, Brno University of Technology</p>
+        <p class="small">2026</p>
+      </section>
+
+      <section class="slide" data-section="Outline">
+        <h2>Outline</h2>
+        <ol>
+          <li>Supervised pipeline</li>
+          <li>Performance evaluation definition</li>
+          <li>Evaluation metrics</li>
+          <li>Class imbalance</li>
+          <li>Validation approaches</li>
+          <li>Preprocessing</li>
+          <li>Recap quiz</li>
+        </ol>
+      </section>
+
+      <section class="slide" data-section="Supervised pipeline">
+        <h2>Supervised Learning Pipeline</h2>
+        <ol>
+          <li><strong>Define goal</strong> - what do we want to predict?</li>
+          <li><strong>Split data</strong> - training / validation / test.</li>
+          <li><strong>Preprocess</strong> - clean and prepare features.</li>
+          <li><strong>Train and tune</strong> - fit models, adjust settings.</li>
+          <li><strong>Evaluate</strong> - check performance on validation.</li>
+          <li><strong>Final test</strong> - use test set once for real estimate.</li>
+        </ol>
+      </section>
+
+      <section class="slide" data-section="Performance evaluation definition">
+        <h2>Dataset division</h2>
+        <div class="img-box"><img src="imgs/dataset_split.png" alt="Dataset split"></div>
+        <ul>
+          <li><strong>Training set</strong> - for model training.</li>
+          <li><strong>Validation set</strong> - used to tune hyperparameters, compare models, and prevent overfitting.</li>
+          <li><strong>Test set</strong> - kept aside until the end, provides an unbiased estimate of generalization performance.</li>
+        </ul>
+      </section>
+
+      <section class="slide" data-section="Performance evaluation definition">
+        <h2>Supervised Learning Goal</h2>
+        <p><strong>Ultimate goal:</strong> Not to minimize training error, but to find a model that performs well on unseen data.</p>
+        <p><strong>Population risk (ideal but unknown):</strong></p>
+        \[
+          R(\theta) = \mathbb{E}_{(x,y) \sim P} \big[ \mathcal{L}(f_\theta(x), y) \big]
+        \]
+        <p class="small">\(P\) = true (unknown) data distribution; \(R(\theta)\) = expected loss on future samples; \(\mathcal{L}\) = evaluation metric.</p>
+        <p><strong>Practical approximation:</strong></p>
+        <ul>
+          <li>Train by minimizing empirical risk on training data:
+            \[
+              \hat{R}_{\text{train}}(\theta) = \frac{1}{n_{\text{train}}} \sum_{i=1}^{n_{\text{train}}} \mathcal{L}(f_\theta(x_i), y_i)
+            \]
+          </li>
+          <li>What we care about is expected risk \(R(\theta)\).</li>
+          <li>Evaluate on a separate <strong>test set</strong>:
+            \[
+              \hat{R}_{\text{test}}(\theta) = \frac{1}{n_{\text{test}}} \sum_{j=1}^{n_{\text{test}}} \mathcal{L}(f_\theta(x_j), y_j) \approx R(\theta)
+            \]
+          </li>
+        </ul>
+        <p><strong>Whole model development = optimization of generalization.</strong></p>
+      </section>
+
+      <section class="slide" data-section="Performance evaluation definition">
+        <h2>Evaluating on a Test Set</h2>
+        <p><strong>Key idea:</strong> The test set simulates new, unseen samples that the classifier will face in practice.</p>
+        <ul>
+          <li>During training, the model sees only the training set.</li>
+          <li>Performance on training data can be overly optimistic.</li>
+          <li>A held-out test set gives a realistic estimate of generalization.</li>
+          <li>The test set should be drawn from the same distribution as future data.</li>
+          <li>Test performance is an approximation of expected future performance.</li>
+        </ul>
+        <p><strong>Why evaluate performance?</strong></p>
+        <ul>
+          <li>To get a reliable estimate of real-world performance.</li>
+          <li>To compare developed classifiers and pick the best one.</li>
+        </ul>
+      </section>
+
+      <section class="slide" data-section="Performance evaluation definition">
+        <h2>Model Development as Optimization Problem</h2>
+        <p><strong>Ultimate goal:</strong> Find the whole pipeline (features, preprocessing, model, hyperparameters) that minimizes prediction error on unseen data.</p>
+        \[
+          \mathcal{P}^\star = \arg\min_{\mathcal{P} \in \mathcal{H}} \hat{R}_{\text{val/test}}(\mathcal{P})
+        \]
+        <ul>
+          <li>\(\mathcal{P}\): complete pipeline.</li>
+          <li>\(\mathcal{H}\): set of candidate pipelines.</li>
+          <li>\(\hat{R}_{\text{val/test}}(\mathcal{P})\): held-out risk estimate.</li>
+        </ul>
+        <p><strong>Whole model development = pipeline optimization for lowest test error.</strong></p>
+      </section>
+
+      <section class="slide" data-section="Performance evaluation definition">
+        <h2>Two Optimization Problems in Supervised Learning</h2>
+        <p><strong>1. Training optimization (inner problem):</strong></p>
+        \[
+          \theta^\star = \arg\min_{\theta} \hat{R}_{\text{train}}(\theta) = \frac{1}{n_{\text{train}}} \sum_{i=1}^{n_{\text{train}}} \mathcal{L}(f_\theta(x_i), y_i)
+        \]
+        <ul>
+          <li>Adjust model parameters \(\theta\) to fit training data.</li>
+          <li>This is what SGD/backprop and similar algorithms solve.</li>
+        </ul>
+        <p><strong>2. Model development optimization (outer problem):</strong></p>
+        \[
+          \mathcal{P}^\star = \arg\min_{\mathcal{P} \in \mathcal{H}} \hat{R}_{\text{val/test}}(\mathcal{P})
+        \]
+        <ul>
+          <li>\(\mathcal{P}\): whole pipeline (features, preprocessing, model class, hyperparameters).</li>
+          <li>Goal: best expected performance on unseen data.</li>
+        </ul>
+        <p><strong>Key point:</strong> Training solves an inner optimization, but the true goal is outer optimization of generalization.</p>
+      </section>
+
+      <section class="slide" data-section="Performance evaluation definition">
+        <h2>Role of the Validation Set</h2>
+        <p><strong>Problem:</strong> If we tune hyperparameters or select features using the test set, we cheat and performance is too optimistic.</p>
+        <p><strong>Solution:</strong> Introduce a validation set.</p>
+        <ul>
+          <li>Separate from training data.</li>
+          <li>Used to tune hyperparameters, select features, compare models.</li>
+          <li>Prevents overfitting to the test set.</li>
+        </ul>
+        <p><strong>Workflow:</strong></p>
+        <ul>
+          <li>Train -> Validate -> Tune -> Repeat.</li>
+          <li>After final model choice, use test set only once for unbiased evaluation.</li>
+        </ul>
+      </section>
+
+      <section class="slide" data-section="Performance evaluation definition">
+        <h2>We Need a Measure of Performance</h2>
+        <p><strong>Why?</strong> Optimization means searching for the best, so we must define what best means.</p>
+        <p><strong>Loss / Cost function:</strong></p>
+        <ul>
+          <li>A numerical score that tells how bad a prediction is.</li>
+          <li>Small value = good prediction, large value = bad prediction (or vice versa).</li>
+          <li>Guides learning during training and evaluates final model performance.</li>
+        </ul>
+        <p><strong>Takeaway:</strong> Without a loss function, the computer would not know which model is better.</p>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>Basic Evaluation Metrics</h2>
+        <p><strong>For classification:</strong></p>
+        <ul>
+          <li><strong>Accuracy</strong> - proportion of correctly classified samples:
+            \[
+              \mathrm{Accuracy} = \frac{\#\{\hat{y}_i = y_i\}}{n} = \frac{TP + TN}{TP + TN + FP + FN}
+            \]
+          </li>
+          <li><strong>Error rate</strong> - proportion of misclassified samples: \(\mathrm{Error} = 1 - \mathrm{Accuracy}\).</li>
+        </ul>
+        <p><strong>For regression:</strong></p>
+        <ul>
+          <li><strong>MSE and MAE</strong>:
+            \[
+              \mathrm{MSE} = \tfrac{1}{n}\sum_{i=1}^n (\hat{y}_i - y_i)^2,\quad
+              \mathrm{MAE} = \tfrac{1}{n}\sum_{i=1}^n \lvert \hat{y}_i - y_i \rvert
+            \]
+          </li>
+          <li><strong>RMSE</strong> - square root of MSE, interpretable in units of \(y\).</li>
+        </ul>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/1IgNFMPNzwxdktx2Wkd5IERHPkvHobxRu?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>Confusion Matrix (Binary) based metrics</h2>
+        <div class="img-box"><img src="imgs/confusion.png" alt="Confusion matrix"></div>
+        <p>Sensitivity, specificity, PPV, NPV are not sufficient alone. A model that predicts only positive class has sensitivity 1.</p>
+        \[
+          \mathbf{F_1\ (Dice)} = 2 \cdot \frac{\mathrm{Precision}\cdot\mathrm{Recall}}{\mathrm{Precision}+\mathrm{Recall}} = \frac{2TP}{2TP + FP + FN} = \frac{2|X\cap Y|}{|X|+|Y|}
+        \]
+        <p>Harmonic mean of precision and recall. Useful when positives are rare.</p>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/1qSr-btPyOwALkFiPF-TJjSl_62bmGVjE?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>ROC: Intuition</h2>
+        <p><strong>Setting:</strong> A classifier outputs a score. We pick a threshold to decide Positive/Negative.</p>
+        <div class="columns-60-40">
+          <div>
+            <p><strong>ROC curve shows trade-off:</strong></p>
+            \[
+              \mathrm{TPR\ (Recall,\ Sensitivity)} = \frac{TP}{TP + FN}
+            \]
+            \[
+              \mathrm{FPR\ (1-Specificity)} = \frac{FP}{FP + TN}
+            \]
+            <p>as threshold is swept.</p>
+            <ul>
+              <li>Each threshold gives one point \((\mathrm{FPR}, \mathrm{TPR})\).</li>
+              <li>The ROC curve connects these points.</li>
+              <li>Perfect classifier touches \((0,1)\).</li>
+              <li>Random classifier lies on the diagonal.</li>
+              <li>ROC gives more than one threshold-specific value.</li>
+            </ul>
+          </div>
+          <div>
+            <div class="img-box"><img src="imgs/roc_score_distributions.png" alt="Score distributions"></div>
+            <div class="img-box"><img src="imgs/roc_curve.png" alt="ROC curve"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>Constructing the ROC Curve and AUC</h2>
+        <p><strong>Procedure</strong></p>
+        <ol>
+          <li>Compute scores \(s_i\) for all samples.</li>
+          <li>Sort unique score values and use them as thresholds.</li>
+          <li>For each threshold, binarize predictions and compute TPR, FPR.</li>
+          <li>Plot \((\mathrm{FPR}, \mathrm{TPR})\) and connect points.</li>
+        </ol>
+        <div class="columns">
+          <div>
+            <p><strong>ROC AUC (Area Under Curve)</strong></p>
+            \[
+              \mathrm{AUC} = \int_0^1 \mathrm{TPR}(\mathrm{FPR})\,d(\mathrm{FPR})
+            \]
+            <p>Interpretation:</p>
+            \[
+              \mathrm{AUC} = \Pr\left(s(x^+) > s(x^-)\right)
+            \]
+            <p>AUC is the probability that a randomly chosen positive has a higher score than a randomly chosen negative.</p>
+          </div>
+          <div>
+            <div class="img-box"><img src="imgs/auc_shaded_roc.png" alt="AUC shaded ROC"></div>
+          </div>
+        </div>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/18hWudWYgfske7OHkHCIhhq1EgpYcxRRd?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>Precision-Recall (PR) Curve</h2>
+        <p><strong>Idea:</strong> Like ROC, vary threshold and plot a trade-off. Here it is precision vs recall.</p>
+        <ul>
+          <li>Random baseline equals prevalence of positives in data.</li>
+          <li>PR AUC close to 1 = excellent separation; close to baseline = poor.</li>
+          <li>Useful for imbalanced datasets where positives are rare.</li>
+          <li>Often more informative than ROC in imbalanced settings.</li>
+        </ul>
+        <div class="img-box" style="max-width:520px; margin-inline:auto;"><img src="imgs/pr_curve_ap.png" alt="PR curve"></div>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/18hWudWYgfske7OHkHCIhhq1EgpYcxRRd?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>\(R^2\) (Coefficient of Determination)</h2>
+        <p><strong>Idea:</strong> How much better the model is than always predicting the mean.</p>
+        \[
+          R^2 = 1 - \frac{\sum_{i=1}^n (y_i-\hat{y}_i)^2}{\sum_{i=1}^n (y_i-\bar{y})^2}
+        \]
+        <ul>
+          <li>Numerator = SSE (residual sum of squares).</li>
+          <li>Denominator = SST (total sum of squares).</li>
+          <li>\(R^2 \in (-\infty,1]\); closer to 1 means better fit. Predicting the mean gives 0.</li>
+        </ul>
+        <div class="img-box"><img src="imgs/r2_side_by_side_slim.png" alt="R2 examples"></div>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/1ZZbpkt0gSc_av8nxNEOwF-FdDuqkYkPL?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>Multiclass vs Multilabel</h2>
+        <p><strong>Multiclass:</strong> exactly one label out of \(K\) classes (single-label, only one true).</p>
+        \[
+          y \in \{1,\dots,K\}\quad\text{or one-hot}\quad y \in \{0,1\}^K\ \text{with}\ \sum_{k=1}^K y_k = 1
+        \]
+        <p class="small">One-hot example: \(y=[0,1,0,0,0]\).</p>
+        <p><em>Examples:</em> brain tumor type on MRI; diabetic retinopathy severity levels.</p>
+        <p><strong>Multilabel:</strong> zero, one, or many labels per sample (several can be true).</p>
+        \[
+          y \in \{0,1\}^K\quad\text{(e.g., }y=[1,0,0,1,1]\text{)}
+        \]
+        <p><em>Examples:</em> image tags; patient comorbidities.</p>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>Basic Metrics: Multiclass vs Multilabel</h2>
+        <p>We can aggregate metrics for individual classes/labels.</p>
+        <p><strong>Averaging schemes:</strong></p>
+        <ul>
+          <li><strong>Micro:</strong> pool all decisions first, then compute one global metric.</li>
+          <li><strong>Macro:</strong> compute per-class/label metric, then average equally.</li>
+          <li><strong>Weighted macro:</strong> like macro but weighted by class support.</li>
+        </ul>
+        <div class="columns">
+          <div>
+            <h3>Multiclass (single label)</h3>
+            <ul>
+              <li><strong>Accuracy</strong> - overall fraction correct.</li>
+              <li><strong>Macro-F1</strong> - average F1 across classes (handles imbalance).</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Multilabel (multi-hot)</h3>
+            <ul>
+              <li><strong>Subset accuracy</strong> (exact match) - all labels must be correct.</li>
+              <li><strong>Hamming loss</strong> - per-label error rate (lower is better).</li>
+              <li><strong>Micro/Macro F1</strong> - aggregate across labels.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-section="Evaluation metrics">
+        <h2>Macro vs Weighted vs Micro</h2>
+        <div class="columns-60-40">
+          <div>
+            <div class="img-box" style="max-width:400px;"><img src="imgs/confusin_multiclass.png" alt="Multiclass confusion"></div>
+            <p><strong>Macro-average</strong></p>
+            <ul>
+              <li>Treat all classes equally; rare classes matter.</li>
+              <li>Use with imbalance when fairness across classes is needed.</li>
+              <li>Can be noisy for tiny classes.</li>
+            </ul>
+            <p><strong>Weighted macro-average</strong></p>
+            <ul>
+              <li>Like macro, weighted by class prevalence.</li>
+              <li>Balances fairness and real-world frequencies.</li>
+              <li>Usually more stable than plain macro.</li>
+            </ul>
+            <p><strong>Micro-average</strong></p>
+            <ul>
+              <li>Pools all decisions; measures overall instance-level performance.</li>
+              <li>Can be dominated by majority classes.</li>
+              <li>In single-label multiclass, micro-F1 equals accuracy.</li>
+            </ul>
+            <p class="tiny"><a href="https://colab.research.google.com/drive/1YlJWWyey0T98veYOZb3zigv6WFNP5Nke?usp=sharing">Code example</a></p>
+          </div>
+          <div>
+            <div class="img-box"><img src="imgs/macro.png" alt="Macro"></div>
+            <div class="img-box"><img src="imgs/macro2.png" alt="Macro 2"></div>
+            <div class="img-box"><img src="imgs/weighted.png" alt="Weighted"></div>
+            <div class="img-box"><img src="imgs/micro.png" alt="Micro"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-section="Class imbalance">
+        <h2>Unbalanced Datasets (Class Imbalance)</h2>
+        <ul>
+          <li>One class is much rarer than others (for example positives below 5%).</li>
+        </ul>
+        <p><strong>Accuracy paradox:</strong> high accuracy can happen even if the minority class is ignored.</p>
+        <p><strong>Evaluate properly</strong></p>
+        <ul>
+          <li>Use macro / weighted F1.</li>
+          <li>Show normalized confusion matrix and report prevalence.</li>
+        </ul>
+        <p><strong>Training options</strong></p>
+        <ul>
+          <li>Class weights / cost-sensitive loss.</li>
+          <li>Resampling: undersample majority, oversample minority.</li>
+        </ul>
+      </section>
+
+      <section class="slide" data-section="Class imbalance">
+        <h2>Handling Imbalance: Oversampling vs Undersampling</h2>
+        <p><strong>Oversampling (increase minority)</strong></p>
+        <ul>
+          <li>Random oversampling: duplicate minority examples (most popular).</li>
+          <li>Synthetic methods: SMOTE, ADASYN.</li>
+          <li><strong>Pros:</strong> keeps all majority data; boosts recall.</li>
+          <li><strong>Cons:</strong> risk of overfitting (duplicates) or synthetic artifacts.</li>
+          <li><strong>Use when:</strong> minority class is very small.</li>
+        </ul>
+        <p><strong>Undersampling (reduce majority)</strong></p>
+        <ul>
+          <li>Random undersampling: drop majority examples (most popular).</li>
+          <li>Cleaning variants: Tomek links, ENN, NearMiss, ClusterCentroids.</li>
+          <li><strong>Pros:</strong> faster training; can remove noise/overlap.</li>
+          <li><strong>Cons:</strong> discards information; possible underfitting.</li>
+          <li><strong>Use when:</strong> majority class is huge and training cost is high.</li>
+        </ul>
+      </section>
+
+      <section class="slide" data-section="Class imbalance">
+        <h2>Best Practices (Sampling and Splits)</h2>
+        <p><strong>Pipeline and leakage</strong></p>
+        <ul>
+          <li>Apply sampling only on training data, inside each CV fold; never on validation/test.</li>
+          <li>Do preprocessing (scaling, PCA) inside the split too, fitted on training only.</li>
+        </ul>
+        <p><strong>Stratify splits (important)</strong></p>
+        <ul>
+          <li>Keep class proportions similar in train/val/test and in each fold.</li>
+          <li>With groups (patients/devices/sites), keep each group fully within one split.</li>
+          <li>Example: if several signals come from one patient, assign all to one split to avoid leakage.</li>
+        </ul>
+      </section>
+
+      <section class="slide" data-section="Validation approaches">
+        <h2>Cross-Validation (k-fold)</h2>
+        <ul>
+          <li>Split data into \(k\) roughly equal folds; repeat \(k\) rounds.</li>
+          <li>Each round: train on \(k-1\) folds, validate on the remaining fold.</li>
+          <li>Report mean +/- std across folds.</li>
+          <li>Use stratified and group-aware CV when needed.</li>
+          <li>Keep test set untouched; scaling/sampling happen inside each fold.</li>
+          <li>If \(k=n\), this is leave-one-out CV.</li>
+          <li>With very small datasets, CV can also be used for testing.</li>
+        </ul>
+        \[
+          \uparrow k \Rightarrow \uparrow \text{computation}\qquad\qquad
+          \downarrow k \Rightarrow \downarrow \text{training data per fit }\left(n\frac{k-1}{k}\right)
+        \]
+        <div class="img-box"><img src="imgs/cv_kfold_many_samples.png" alt="k-fold diagram"></div>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/1vNfUR9I0NHz2bBvDH-23Ekmld71Abv47?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Validation approaches">
+        <h2>Hold-out Validation (Single Split)</h2>
+        <ul>
+          <li>Split data once into train / validation / test (for example 70/15/15 or 60/20/20).</li>
+          <li>Train on train, tune on validation, report final performance on test (once).</li>
+        </ul>
+        <p><strong>Pros</strong></p>
+        <ul>
+          <li>Simple and fast (one fit per model/setting).</li>
+          <li>Works well for large datasets.</li>
+          <li>Easy to keep a clean untouched test set.</li>
+        </ul>
+        <p><strong>Cons</strong></p>
+        <ul>
+          <li>Higher variance estimate; results depend on the chosen split.</li>
+          <li>With limited data, you may waste samples that could improve training.</li>
+        </ul>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/1vNfUR9I0NHz2bBvDH-23Ekmld71Abv47?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Preprocessing">
+        <h2>Preprocessing</h2>
+        <p><strong>Why it matters</strong></p>
+        <ul>
+          <li>Models assume comparable feature scales, no NaNs, and sensible encodings.</li>
+          <li>Preprocessing must be trained only on training data, then applied to val/test.</li>
+        </ul>
+        <p><strong>Typical steps</strong></p>
+        <ul>
+          <li><strong>Cleaning:</strong> missing values, outliers, inconsistent categories.</li>
+          <li><strong>Scaling:</strong> standardization/normalization/robust scaling.</li>
+          <li><strong>Encoding:</strong> one-hot, ordinal, carefully target encoding.</li>
+          <li><strong>Dimensionality reduction:</strong> PCA, feature selection.</li>
+        </ul>
+        <p><strong>Rule:</strong> implement preprocessing inside a <code>Pipeline</code> and evaluate with CV.</p>
+      </section>
+
+      <section class="slide" data-section="Preprocessing">
+        <h2>Scaling and Normalization</h2>
+        <p><strong>Standardization (z-score)</strong></p>
+        \[
+          x' = \frac{x - \mu_{\text{train}}}{\sigma_{\text{train}}}
+        \]
+        <p><strong>Min-max to [0,1]</strong></p>
+        \[
+          x' = \frac{x - \min_{\text{train}}}{\max_{\text{train}} - \min_{\text{train}}}
+        \]
+        <p><strong>Robust to outliers</strong></p>
+        \[
+          x' = \frac{x - \mathrm{median}_{\text{train}}}{\mathrm{IQR}_{\text{train}}}
+        \]
+        <p><strong>Tips</strong></p>
+        <ul>
+          <li>Tree-based models usually do not need scaling; linear/SVM/kNN/logistic often do.</li>
+          <li>Fit scalers on train folds only; transform val/test.</li>
+          <li>Min-max can use robust percentiles instead of hard min/max.</li>
+        </ul>
+        <p class="tiny"><a href="https://colab.research.google.com/drive/1x04hTzCchNf3cBm7LtCMBFUR0x4vptZC?usp=sharing">Code example</a></p>
+      </section>
+
+      <section class="slide" data-section="Preprocessing">
+        <h2>Missing Values and Outliers</h2>
+        <p><strong>Imputation (replacement of missing)</strong></p>
+        <ul>
+          <li>Simple: mean/median/most-frequent, plus missingness indicator.</li>
+          <li>Model-based: kNN imputer, iterative (MICE). Fit on training fold only.</li>
+        </ul>
+        <p><strong>Outliers</strong></p>
+        <ul>
+          <li>Prefer robust scaling or winsorization to blind removal.</li>
+          <li>If removing, do it inside each CV training fold to avoid leakage.</li>
+        </ul>
+        <p><strong>Encodings</strong></p>
+        <ul>
+          <li><strong>One-hot</strong> for nominal (watch high cardinality).</li>
+          <li><strong>Ordinal</strong> only if order is meaningful.</li>
+          <li><strong>Target/mean encoding</strong> must be done with out-of-fold strategy to prevent leakage.</li>
+        </ul>
+      </section>
+
+      <section class="slide" data-section="Recap quiz">
+        <h2>Recap Quiz I - Concepts and Splits</h2>
+        <ol>
+          <li>What is the difference between empirical risk and expected risk, and which one do we care about?</li>
+          <li>Why must the test set be used exactly once? What goes wrong if you peek?</li>
+          <li>Explain the roles of train, validation, and test in one sentence each.</li>
+          <li>Give two examples of data leakage and how to prevent each one.</li>
+          <li>When should you use stratified vs group-aware approaches?</li>
+          <li>In k-fold CV, what happens when you increase \(k\)?</li>
+          <li>Which models need scaling and which usually do not?</li>
+        </ol>
+      </section>
+
+      <section class="slide" data-section="Recap quiz">
+        <h2>Recap Quiz II - Metrics and Imbalance</h2>
+        <ol>
+          <li>When is accuracy misleading? Name two better metrics for rare positives.</li>
+          <li>ROC AUC vs PR AUC: when do you prefer each, and why?</li>
+          <li>How do you interpret ROC AUC?</li>
+          <li>Define precision, recall, and \(F_1\). What trade-off does threshold control?</li>
+          <li>Give one oversampling and one undersampling technique. Where in CV do they belong?</li>
+          <li>For multiclass, explain micro vs macro vs weighted averaging.</li>
+        </ol>
+      </section>
+    </main>
+
+    <div class="deck-foot">
+      <div class="deck-foot-left">
+        <button id="prevBtn" type="button">Prev</button>
+        <span id="slideCounter">1 / 1</span>
+        <button id="nextBtn" type="button">Next</button>
+      </div>
+      <div class="deck-foot-right">
+        <button id="exportPdfBtn" type="button">Export PDF (HTML)</button>
+        <button id="fullscreenBtn" type="button">Fullscreen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const deckShell = document.querySelector('.deck-shell');
+    const sectionLabel = document.getElementById('sectionLabel');
+    const slideCounter = document.getElementById('slideCounter');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const exportPdfBtn = document.getElementById('exportPdfBtn');
+
+    let index = 0;
+
+    function clamp(i) {
+      return Math.max(0, Math.min(slides.length - 1, i));
+    }
+
+    function render(i, updateHash = true) {
+      index = clamp(i);
+
+      slides.forEach((s, idx) => {
+        s.classList.toggle('active', idx === index);
+      });
+
+      const section = slides[index].dataset.section || 'Slide';
+      sectionLabel.textContent = section;
+      slideCounter.textContent = `${index + 1} / ${slides.length}`;
+
+      prevBtn.disabled = index === 0;
+      nextBtn.disabled = index === slides.length - 1;
+
+      if (updateHash) {
+        history.replaceState(null, '', `#${index + 1}`);
+      }
+
+      if (window.MathJax && MathJax.typesetPromise) {
+        MathJax.typesetPromise([slides[index]]).catch(() => {});
+      }
+    }
+
+    function fromHash() {
+      const m = window.location.hash.match(/^#(\d+)$/);
+      if (!m) return 0;
+      return clamp(parseInt(m[1], 10) - 1);
+    }
+
+    prevBtn.addEventListener('click', () => render(index - 1));
+    nextBtn.addEventListener('click', () => render(index + 1));
+
+    document.addEventListener('keydown', (e) => {
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) {
+        e.preventDefault();
+        render(index + 1);
+      }
+      if (['ArrowLeft', 'PageUp'].includes(e.key)) {
+        e.preventDefault();
+        render(index - 1);
+      }
+      if (e.key === 'Home') render(0);
+      if (e.key === 'End') render(slides.length - 1);
+    });
+
+    let touchStartX = null;
+    document.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].clientX;
+    }, { passive: true });
+
+    document.addEventListener('touchend', (e) => {
+      if (touchStartX === null) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 40) {
+        if (dx < 0) render(index + 1);
+        if (dx > 0) render(index - 1);
+      }
+      touchStartX = null;
+    }, { passive: true });
+
+    window.addEventListener('hashchange', () => render(fromHash(), false));
+
+    function updateFullscreenButton() {
+      const isFullscreen = Boolean(document.fullscreenElement);
+      fullscreenBtn.textContent = isFullscreen ? 'Exit fullscreen' : 'Fullscreen';
+    }
+
+    async function toggleFullscreen() {
+      if (!document.fullscreenEnabled) return;
+      if (!document.fullscreenElement) {
+        await deckShell.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+      updateFullscreenButton();
+    }
+
+    function waitForImages(container) {
+      const images = Array.from(container.querySelectorAll('img'));
+      if (!images.length) return Promise.resolve();
+      const waits = images.map((img) => {
+        if (img.complete) return Promise.resolve();
+        return new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+        });
+      });
+      return Promise.all(waits).then(() => {});
+    }
+
+    async function exportPdfFromHtml() {
+      if (!window.html2pdf) {
+        alert('PDF export library is not loaded.');
+        return;
+      }
+
+      exportPdfBtn.disabled = true;
+      const oldText = exportPdfBtn.textContent;
+      exportPdfBtn.textContent = 'Generating PDF...';
+
+      const container = document.createElement('div');
+      container.style.position = 'fixed';
+      container.style.left = '-100000px';
+      container.style.top = '0';
+      container.style.width = '1120px';
+      container.style.background = '#ffffff';
+      container.style.padding = '0';
+      container.style.margin = '0';
+
+      slides.forEach((slide, idx) => {
+        const page = document.createElement('section');
+        page.style.padding = '20px 24px';
+        page.style.minHeight = '700px';
+        page.style.borderBottom = '1px solid #dde3ee';
+        page.style.pageBreakAfter = idx === slides.length - 1 ? 'auto' : 'always';
+        page.style.breakAfter = idx === slides.length - 1 ? 'auto' : 'page';
+        page.style.background = '#ffffff';
+
+        const sectionTitle = document.createElement('div');
+        sectionTitle.textContent = `${idx + 1}. ${slide.dataset.section || 'Slide'}`;
+        sectionTitle.style.fontSize = '13px';
+        sectionTitle.style.color = '#5b6478';
+        sectionTitle.style.marginBottom = '8px';
+        page.appendChild(sectionTitle);
+
+        const cloned = slide.cloneNode(true);
+        cloned.style.position = 'static';
+        cloned.style.display = 'block';
+        cloned.style.padding = '0';
+        cloned.style.inset = 'auto';
+        cloned.style.overflow = 'visible';
+        page.appendChild(cloned);
+        container.appendChild(page);
+      });
+
+      document.body.appendChild(container);
+
+      try {
+        if (window.MathJax && MathJax.typesetPromise) {
+          await MathJax.typesetPromise([container]);
+        }
+        await waitForImages(container);
+        await html2pdf()
+          .set({
+            margin: [6, 6, 6, 6],
+            filename: 'L2-html-slides.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+            pagebreak: { mode: ['css', 'legacy'] }
+          })
+          .from(container)
+          .save();
+      } finally {
+        container.remove();
+        exportPdfBtn.disabled = false;
+        exportPdfBtn.textContent = oldText;
+      }
+    }
+
+    function startAutoReload() {
+      const watchedPath = window.location.pathname;
+      let lastModified = null;
+
+      async function checkForChanges() {
+        try {
+          const response = await fetch(`${watchedPath}?_reload_ts=${Date.now()}`, {
+            method: 'HEAD',
+            cache: 'no-store'
+          });
+          const current = response.headers.get('last-modified');
+          if (!current) return;
+          if (lastModified && lastModified !== current) {
+            window.location.reload();
+            return;
+          }
+          lastModified = current;
+        } catch (_) {}
+      }
+
+      checkForChanges();
+      setInterval(checkForChanges, 1500);
+    }
+
+    fullscreenBtn.addEventListener('click', () => {
+      toggleFullscreen().catch(() => {});
+    });
+    exportPdfBtn.addEventListener('click', () => {
+      exportPdfFromHtml().catch(() => {
+        exportPdfBtn.disabled = false;
+        exportPdfBtn.textContent = 'Export PDF (HTML)';
+      });
+    });
+    document.addEventListener('fullscreenchange', updateFullscreenButton);
+
+    render(fromHash(), false);
+    updateFullscreenButton();
+    startAutoReload();
+  </script>
+
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</body>
+</html>

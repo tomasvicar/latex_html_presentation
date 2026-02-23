@@ -1,0 +1,798 @@
+\documentclass[aspectratio=43]{beamer}
+
+\usepackage[absolute,overlay]{textpos}
+% \usepackage{enumitem} ### beamer is loading it
+\usepackage{animate}
+\usepackage{graphicx}
+\usepackage{epstopdf}
+
+\usetheme{metropolis}
+% \metroset{nofirafonts}
+
+\title{2 -- Performance evaluation}
+\subtitle{Machine Learning (MPA-MLR)}
+
+
+
+\date{\the\year{}} % shows only the year on title slide
+\author{Tomáš Vičar}
+\institute{Department of Biomedical Engineering, \\
+FEEC, Brno University of Technology
+}
+
+\begin{document}
+\maketitle
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+
+\section{Supervised pipeline}
+
+\begin{frame}{Supervised Learning Pipeline}
+\footnotesize
+\begin{enumerate}
+  \item \textbf{Define goal} — what do we want to predict?
+  \item \textbf{Split data} — training / validation / test.
+  \item \textbf{Preprocess} — clean and prepare features.
+  \item \textbf{Train \& tune} — fit models, adjust settings.
+  \item \textbf{Evaluate} — check performance on validation.
+  \item \textbf{Final test} — use test set once for real estimate.
+\end{enumerate}
+\end{frame}
+
+
+
+% \begin{frame}{Supervised model pipeline}
+%     \includegraphics[width=1\linewidth]{L2/imgs/classification_pipeline.png}
+% \end{frame}
+
+
+% \begin{frame}{Supervised Learning Pipeline}
+
+% \footnotesize
+% \begin{enumerate}\setcounter{enumi}{0}
+%   \item \textbf{Define the task}\\
+%         What do we want the model to do? (classification, regression, detection)
+%   \item \textbf{Collect and split data}\\
+%         Gather labeled examples $\{(x_i,y_i)\}_{i=1}^n$.  
+%         Divide into training, validation, and test sets.
+%   \item \textbf{Design features}\\
+%         Decide how to describe the data as feature vectors $x_i \in \mathbb{R}^d$.  
+%         Optionally reduce or select features.
+%   \item \textbf{Select \& train a model}\\
+%         Pick a suitable model (e.g., linear regression, decision tree, neural network).  
+%         Train it on the training set so that it learns the relation between $x_i$ and $y_i$.
+%   \item \textbf{Evaluate \& tune}\\
+%         Test on unseen data.  
+%         Measure performance (accuracy, MSE) and adjust hyperparameters if needed.
+% \end{enumerate}
+% .
+% \end{frame}
+
+\section{Performance evaluation definition}
+
+
+\begin{frame}{Dataset division}
+    \centering
+    \includegraphics[width=0.5\linewidth]{L2/imgs/dataset_split.png}
+    \begin{itemize}
+        \item \textbf{Training set} – for model training
+        \item \textbf{Validation set} – used to tune hyperparameters, compare models, 
+              and prevent overfitting
+        \item \textbf{Test set} – kept aside until the end, provides an unbiased estimate 
+              of generalization performance
+    \end{itemize}
+    
+\end{frame}
+
+
+
+
+\begin{frame}{Supervised Learning Goal}
+
+\footnotesize
+\textbf{Ultimate goal:} Not to minimize training error, but to find a model that performs well on \emph{unseen data}.  
+
+\medskip
+\textbf{Population risk (ideal but unknown):}
+\[
+  R(\theta) = \mathbb{E}_{(x,y) \sim P} \big[ \mathcal{L}(f_\theta(x), y) \big]
+\]
+$P$ = true (unknown) data distribution; $R(\theta)$ = expected loss on future samples; $\mathcal{L}$ = some evaluation metric.  
+
+\medskip
+\textbf{Practical approximation:}
+\begin{itemize}
+  \item We train by minimizing the \emph{empirical risk} on training data
+    \[
+      \hat{R}_{\text{train}}(\theta) 
+      = \frac{1}{n_{\text{train}}} \sum_{i=1}^{n_{\text{train}}} 
+          \mathcal{L}(f_\theta(x_i), y_i).
+    \]
+  \item But what we care about is the expected risk $\;R(\theta)$.
+  \item Therefore we evaluate on a separate \textbf{test set}
+    \[
+      \hat{R}_{\text{test}}(\theta) 
+      = \frac{1}{n_{\text{test}}} \sum_{j=1}^{n_{\text{test}}} 
+          \mathcal{L}(f_\theta(x_j), y_j)
+      \;\approx\; R(\theta).
+    \]
+\end{itemize}
+
+\medskip
+\textbf{Whole model development = optimization of generalization.}
+\end{frame}
+
+
+
+
+\begin{frame}{Evaluating on a Test Set}
+
+\footnotesize
+\textbf{Key idea:} The test set simulates \emph{new, unseen samples} that the classifier will face in practice.  
+
+\medskip
+\begin{itemize}
+  \item During training, the model sees only the \textbf{training set}.
+  \item If we also measure performance on the training set, we may get an \textbf{overly optimistic} result.
+  \item By setting aside a \textbf{test set} (not used in training), we get a realistic estimate of how well the model generalizes.  
+  \item The test set should be drawn from the same distribution as future data.
+  \item Test performance $\;\approx\;$ expected performance on future unseen samples.
+\end{itemize}
+
+\medskip
+
+\textbf{Why evaluate performance?}
+\begin{itemize}
+  \item Get a reliable estimate of the classifier performance – i.e., how it will perform on new – so far unseen – data instances.
+.  
+  \item Compare your classifiers that you have developed – to decide which one is “the best”.
+ 
+\end{itemize}
+
+\end{frame}
+
+
+
+
+
+
+
+
+
+\begin{frame}{Model Development as Optimization Problem}
+
+\footnotesize
+\textbf{Ultimate goal:} Find the \emph{whole pipeline} (features, preprocessing, model, hyperparameters) 
+that minimizes prediction error on unseen data.  
+
+\medskip
+\textbf{Abstract formulation:}
+\[
+  \mathcal{P}^\star = \arg\min_{\mathcal{P} \in \mathcal{H}}
+     \; \hat{R}_{\text{val/test}}(\mathcal{P})
+\]
+- $\mathcal{P}$ = complete pipeline (feature extraction, preprocessing, model, hyperparameters)  
+- $\mathcal{H}$ = set of all candidate pipelines  
+- $\hat{R}_{\text{val/test}}(\mathcal{P})$ = estimated risk on a held-out validation/test set  
+
+
+
+\medskip
+\textbf{Whole model development = pipeline optimization for lowest test error.}
+
+\end{frame}
+
+
+\begin{frame}{Two Optimization Problems in Supervised Learning}
+
+\footnotesize
+But in most cases, training alone is also optimization problem, so we have:
+\textbf{1. Training optimization (inner problem):}
+\[
+  \theta^\star = \arg\min_{\theta}
+    \hat{R}_{\text{train}}(\theta)
+    = \frac{1}{n_{\text{train}}} \sum_{i=1}^{n_{\text{train}}}
+      \mathcal{L}(f_\theta(x_i), y_i).
+\]
+- Adjust model parameters $\theta$ to fit the training data.  
+- This is what learning algorithms (SGD, backpropagation, etc.) actually solve.  
+
+\medskip
+\textbf{2. Model development optimization (outer problem):}
+\[
+  \mathcal{P}^\star = \arg\min_{\mathcal{P} \in \mathcal{H}}
+     \hat{R}_{\text{val/test}}(\mathcal{P}).
+\]
+- $\mathcal{P}$ = whole pipeline (features, preprocessing, model class, hyperparameters).  
+- Goal = find pipeline with best expected performance on unseen data.  
+
+\medskip
+\textbf{Key point:}  
+Training solves an \emph{inner optimization}, but our true goal is the \emph{outer optimization} of generalization.
+\end{frame}
+
+
+
+\begin{frame}{Role of the Validation Set}
+
+\footnotesize
+\textbf{Problem:} If we tune hyperparameters or select features using the test set,  
+we “cheat” and performance will be too optimistic.  
+
+\medskip
+\textbf{Solution:} Introduce a \textbf{validation set}:  
+\begin{itemize}
+  \item Separate from training data.  
+  \item Used to tune hyperparameters, select features, compare models.  
+  \item Prevents \textbf{overfitting to the test set}.  
+\end{itemize}
+
+\medskip
+\textbf{Workflow:}
+\begin{itemize}
+  \item Train $\rightarrow$ Validate $\rightarrow$ Tune $\rightarrow$ (repeat)  
+  \item After final model is chosen, use the \textbf{test set only once} for unbiased evaluation.  
+\end{itemize}
+
+\end{frame}
+
+
+
+\begin{frame}{We Need a Measure of Performance}
+
+\footnotesize
+\textbf{Why?}  
+Optimization means “searching for the best” — but we must first define what *best* means.
+
+\medskip
+\textbf{Loss / Cost function:}  
+\begin{itemize}
+  \item A numerical score that tells us how bad a prediction is.  
+  \item Small value = good prediction, large value = bad prediction (or vice versa).  
+  \item Guides the learning algorithm during training or evaluates the final model performance
+\end{itemize}
+
+\medskip
+\textbf{Takeaway:}  
+Without a loss function, the computer would not know which model is better.
+
+Let's define some metrics for that...
+\end{frame}
+
+
+\section{Evaluation metrics}
+
+
+\begin{frame}{Basic Evaluation Metrics}
+
+\footnotesize
+\textbf{For classification:}
+\begin{itemize}
+  \item \textbf{Accuracy} – proportion of correctly classified samples
+    \[
+      \mathrm{Accuracy} = \frac{\#\{\hat{y}_i = y_i\}}{n} = \frac{TP + TN}{TP + TN + FP + FN}
+    \]
+  \item \textbf{Error rate} – proportion of misclassified samples: $\mathrm{Error} = 1 - \mathrm{Accuracy}$
+
+    
+\end{itemize}
+
+\medskip
+\textbf{For regression:}
+\begin{itemize}
+  \item \textbf{Mean Squared Error (MSE) and Mean Absolute Eror (MAE)} 
+    \[
+      \mathrm{MSE} = \tfrac{1}{n}\sum_{i=1}^n (\hat{y}_i - y_i)^2 \quad
+      \mathrm{MAE} = \tfrac{1}{n}\sum_{i=1}^n \lvert \hat{y}_i - y_i \rvert
+    \]
+  \item \textbf{Root Mean Squared Error (RMSE)} – square root of MSE with interpretable in units of $y$.
+\end{itemize}
+
+\tiny \href{https://colab.research.google.com/drive/1IgNFMPNzwxdktx2Wkd5IERHPkvHobxRu?usp=sharing}{code example}
+
+\end{frame}
+
+
+\begin{frame}{Confusion Matrix (Binary) based metrics}
+\begin{center}
+    \includegraphics[width=0.7\linewidth]{L2/imgs/confusion.png}
+\end{center}
+\footnotesize
+
+Sensitivity, specificity, PPV, NPV are not sufficient alone - model that predict only positive class has sensitivity 1.
+\[
+\textbf{$F_1$ (Dice)} 
+\;=\; 2 \cdot \frac{\mathrm{Precision}\cdot\mathrm{Recall}}{\mathrm{Precision}+\mathrm{Recall}}
+\;=\; \frac{2TP}{2TP + FP + FN} = \frac{2|X\cap Y|}{|X|+|Y|}
+\]
+Geometric mean of Precision and Recall. Useful in cases with a small fraction of positive samples.
+
+\tiny \href{https://colab.research.google.com/drive/1qSr-btPyOwALkFiPF-TJjSl_62bmGVjE?usp=sharing}{code example}
+
+
+\end{frame}
+
+
+
+\begin{frame}{ROC: Intuition}
+\footnotesize
+\textbf{Setting:} A classifier outputs a \emph{score} (confidence) (e.g. logistic regression). We pick a \emph{threshold} to decide Positive/Negative. Sometimes the threshold is part of the model (e.g SVM).
+
+\medskip
+
+\begin{columns}
+      \column{0.60\textwidth}
+\textbf{ROC curve} shows trade off:
+\[
+\text{TPR (Recall, Sensitivity)} = \frac{TP}{TP+FN}
+\]
+\[
+\text{FPR (1 - Specificity)} = \frac{FP}{FP+TN}
+\]
+
+
+    as we sweep the threshold.
+    
+    \medskip
+    \begin{itemize}
+      \item Each threshold $\Rightarrow$ one point $(\text{FPR}, \text{TPR})$.
+      \item The \textbf{ROC curve} connects these points.
+      \item \textbf{Perfect} classifier touches $(0,1)$. 
+      \item \textbf{Random} classifier lies on the diagonal.
+      \item More information than just one value.
+    \end{itemize}
+
+        \column{0.40\textwidth}
+    \includegraphics[width=0.95\linewidth]{L2/imgs/roc_score_distributions.png}
+    \includegraphics[width=0.95\linewidth]{L2/imgs/roc_curve.png}
+\end{columns}
+
+
+
+\end{frame}
+
+
+
+\begin{frame}{Constructing the ROC Curve and AUC}
+\footnotesize
+\textbf{Procedure}
+\begin{enumerate}
+  \item Compute scores $s_i$ for all samples.
+  \item Sort unique score values and use them as thresholds.
+  \item For each threshold, binarize predictions and compute TPR, FPR.
+  \item Plot $(\text{FPR}, \text{TPR})$ and connect. \tiny \href{https://colab.research.google.com/drive/18hWudWYgfske7OHkHCIhhq1EgpYcxRRd?usp=sharing}{code example}
+\end{enumerate}
+
+\begin{columns}
+    \column{0.50\textwidth}
+    \textbf{ROC AUC (Area Under Curve)}
+    \[
+    \mathrm{AUC} = \int_{0}^{1} \mathrm{TPR}(\mathrm{FPR}) \, d(\mathrm{FPR})
+    \]
+    Interpretation:
+    \[
+    \mathrm{AUC} \;=\; \Pr\big(s(x^+) > s(x^-)\big)
+    \]
+    AUC = probability that a randomly chosen positive has a higher score than a randomly chosen negative.
+    \column{0.50\textwidth}
+    \includegraphics[width=0.95\linewidth]{L2/imgs/auc_shaded_roc.png}
+
+\end{columns}
+
+
+\end{frame}
+
+\begin{frame}{Precision–Recall (PR) Curve}
+\footnotesize
+\textbf{Idea:} Same as ROC — vary the threshold and plot a trade-off.  
+But here the trade-off is between \textbf{precision} and \textbf{recall}.  
+\begin{itemize}
+  \item Random baseline = the prevalence of positives in the data.
+  \item PR AUC close to 1 = excellent separation; close to baseline = poor.
+  \item Useful for \textbf{imbalanced datasets} where positives are rare (e.g., disease detection, fraud, anomalies).
+  \item More informative than ROC for imbalanced — ROC may look “too good”. \tiny \href{https://colab.research.google.com/drive/18hWudWYgfske7OHkHCIhhq1EgpYcxRRd?usp=sharing}{code example}
+\end{itemize}
+
+\centering
+\includegraphics[width=0.4\linewidth]{L2/imgs/pr_curve_ap.png}
+
+
+
+\end{frame}
+
+\begin{frame}{$R^2$ (Coefficient of Determination)}
+\footnotesize
+\textbf{Idea:} How much better the model is than always predicting the mean.
+
+\medskip
+\textbf{Definition}
+\[
+R^2 \;=\; 1 - \frac{\sum_{i=1}^n (y_i-\hat{y}_i)^2}{\sum_{i=1}^n (y_i-\overline{y})^2}
+\]
+\begin{itemize}
+  \item Numerator =  Sum of Squares Error (residual) (SSE)
+  \item Denominator = Sum of Squares Total (SST)
+  \item $R^2 \in (-\infty,1]$; closer to $1$ means better fit. Prediction of mean $->$ 0.
+\end{itemize}
+
+
+\medskip
+\centering
+\includegraphics[width=0.9\linewidth]{L2/imgs/r2_side_by_side_slim.png} % copy the image to this path
+
+\href{https://colab.research.google.com/drive/1ZZbpkt0gSc_av8nxNEOwF-FdDuqkYkPL?usp=sharing}{code example}
+\end{frame}
+
+
+
+
+\begin{frame}{Multiclass vs.\ Multilabel}
+\footnotesize
+
+\textbf{Multiclass:} exactly one label out of $K$ classes (single-label) - \textcolor{blue}{only one can be true}
+\[
+y \in \{1,\dots,K\} \quad \text{or one-hot}  \quad y \in \{0,1\}^K \text{ with } \sum_{k=1}^K y_k = 1
+\]
+(one-hot example: $y=[0,1,0,0,0]$)
+
+\emph{Examples:}
+\begin{itemize}
+  \item Brain tumor type on MRI: $\{\text{Meningioma},\,\text{Glioma},\,\text{Pituitary}\}$
+  \item Diabetic retinopathy severity: $\{\text{No},\,\text{Mild},\,\text{Moderate},\,\text{Severe},\,\text{PDR}\}$
+\end{itemize}
+
+
+\vspace{0.5em}
+
+\textbf{Multilabel:} zero, one, or many labels per sample (multi-hot - \textcolor{blue}{several can be true}
+\[
+y \in \{0,1\}^K \quad\text{(e.g., } y=[1,0,0,1,1]\text{)}
+\]
+
+\emph{Examples:}
+\begin{itemize}
+  \item Image tags: \{\textit{cat}, \textit{outdoor}, \textit{night}\}
+  \item Patient comorbidities: multiple diseases can be present simultaneously
+\end{itemize}
+
+
+\end{frame}
+
+
+\begin{frame}{Basic Metrics: Multiclass vs.\ Multilabel}
+\footnotesize
+We can aggregate metrics for individual classes/labels:
+
+\textbf{Averaging schemes (for multi-class / multi-label)}
+\begin{itemize}
+  \item \textbf{Micro:} pool all decisions across classes/labels first (TP, FN...), then compute one global (reflects frequent classes more).
+  \item \textbf{Macro:} compute per-class/label metric, then average (treats all classes equally). 
+  \item  \textbf{Weighted macro} uses class supports (count).
+\end{itemize}
+
+
+\begin{columns}[T,totalwidth=\linewidth]
+  \column{0.48\linewidth}
+  \textbf{Multiclass (single label)}
+  \begin{itemize}
+    \item \textbf{Accuracy} — overall fraction correct
+    \item \textbf{Macro-F1} — average F1 across classes (handles imbalance)
+  \end{itemize}
+
+  \column{0.52\linewidth}
+  \textbf{Multilabel (multi-hot)}
+  \begin{itemize}
+    \item \textbf{Subset accuracy (exact match)} — all labels must be correct
+    \item \textbf{Hamming loss} — per-label error rate (lower is better)
+    \item \textbf{Micro/Macro F1} — aggregate across labels
+  \end{itemize}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Macro vs Weighted vs Micro }
+\begin{columns}
+\column{0.6\linewidth}
+
+\begin{center}
+\includegraphics[width=0.5\linewidth]{L2/imgs/confusin_multiclass.png}
+
+\end{center}
+
+\tiny
+\setlength{\leftmargini}{1em}
+\textbf{Macro-average}
+\begin{itemize}
+  \item Treat all classes equally — rare classes matter.
+  \item Use with class imbalance when you want fairness across classes.
+  \item Highlights poor performance on minority classes (but can be noisy for tiny classes).
+\end{itemize}
+
+\textbf{Weighted macro-average}
+\begin{itemize}
+  \item Like macro, but weighted by class support (prevalence).
+  \item Use when you want class fairness \emph{and} to reflect real-world frequencies.
+  \item More stable than plain macro when some classes are very small (good default under imbalance).
+\end{itemize}
+
+\textbf{Micro-average}
+\begin{itemize}
+  \item Pools all decisions — measures overall instance-level performance.
+  \item Use when overall volume matters (may be dominated by majority classes).
+  \item In single-label multiclass, micro-F1 equals accuracy.
+\end{itemize}
+\tiny \href{https://colab.research.google.com/drive/1YlJWWyey0T98veYOZb3zigv6WFNP5Nke?usp=sharing}{code example}
+
+
+
+
+\column{0.4\linewidth}
+
+\includegraphics[width=1\linewidth]{L2/imgs/macro.png}
+\includegraphics[width=1\linewidth]{L2/imgs/macro2.png}
+
+\includegraphics[width=1\linewidth]{L2/imgs/weighted.png}
+
+\includegraphics[width=1\linewidth]{L2/imgs/micro.png}
+
+\end{columns}
+\end{frame}
+
+\section{Class Imbalance}
+
+
+\begin{frame}{Unbalanced Datasets (Class Imbalance)}
+\footnotesize
+
+\begin{itemize}
+  \item One class is much rarer than others (e.g., positives $<\!5\%$).
+\end{itemize}
+
+\begin{itemize}
+  \item \textbf{Accuracy paradox:} high accuracy even if minority is ignored.
+\end{itemize}
+
+\textbf{Evaluate properly}
+\begin{itemize}
+  \item Use \textbf{macro / weighted F1}.
+  \item Show \textbf{normalized confusion matrix} and report prevalence.
+\end{itemize}
+
+\textbf{Training options}
+\begin{itemize}
+  \item \textbf{Class weights / cost-sensitive} loss.  
+  \item \textbf{Resampling:} undersample majority, oversample minority.
+\end{itemize}
+
+
+\end{frame}
+
+
+
+\begin{frame}{Handling Imbalance: Oversampling vs.\ Undersampling}
+\footnotesize
+
+\textbf{Oversampling} (increase minority)
+\begin{itemize}
+  \item \emph{Random oversampling}: duplicate minority examples; most popular
+  \item Can use methods to synthesize new minority points (SMOTE, ADASYN).
+  \item \textbf{Pros}: keeps all majority data; boosts recall
+  \item \textbf{Cons}: risk of overfitting (dupes) or artifacts (synthetic)
+  \item \textbf{Use when}: very small minority
+\end{itemize}
+
+\medskip
+\textbf{Undersampling} (reduce majority)
+\begin{itemize}
+  \item \emph{Random undersampling}: drop majority examples; most popular
+  \item Can use complex cleaning rules: Tomek links, ENN, NearMiss, ClusterCentroids
+  \item \textbf{Pros}: faster; can remove borderline noise/overlap
+  \item \textbf{Cons}: discards information; possible underfitting
+  \item \textbf{Use when}: huge majority class; training cost high
+\end{itemize}
+
+\end{frame}
+
+
+\begin{frame}{Best Practices (Sampling \& Splits)}
+\footnotesize
+
+\textbf{Pipeline \& leakage}
+\begin{itemize}
+  \item Apply any \textbf{sampling only on the training data}, \textbf{inside each CV fold}; never on validation/test.
+  \item Do preprocessing (scaling, PCA) \emph{inside the split} too, fitted on training only. Values from training data are used for validation/test..
+\end{itemize}
+
+\textbf{Stratify splits (important)}
+\begin{itemize}
+  \item Keep class proportions similar in train/val/test and in each fold - stratified.
+  \item With groups (patients/devices/sites): use all data from each group in train/validation/test $->$ groups don’t leak across splits.
+  
+  E.g., when multiple signals come from the same patient, assign all of that patient’s signals to a single split. Otherwise you get leakage and an overoptimistic result, because signals from the same patient are highly correlated.
+
+\end{itemize}
+\end{frame}
+
+\section{Validation approaches}
+
+
+\begin{frame}{Cross-Validation (k-fold)}
+\footnotesize
+\begin{itemize}
+  \item Split data into $k$ (roughly) equal folds; repeat $k$ rounds.
+  \item Each round: \textbf{train} on $k{-}1$ folds, \textbf{validate} on the remaining fold.
+  \item Report the mean $\pm$ std of the validation metric across folds.
+  \item Use \textbf{Stratified} (and \textbf{Group}-aware) CV when classes or groups exist.
+  \item Keep the \textbf{test set untouched}; scaling/sampling happen \emph{inside each fold}.
+  \item If $k=n$ (number of samples), it is \textbf{leave-one-out} CV.
+  \item With small datasets can be used also for testing.
+\end{itemize}
+\[
+\;\;\uparrow k \;\Rightarrow\; \uparrow \text{ computation (more fits)} 
+\qquad\qquad
+\downarrow k \;\Rightarrow\; \downarrow \text{ training data per fit } \big(n\tfrac{k-1}{k}\big)
+\]
+\centering
+\includegraphics[width=\linewidth]{L2/imgs/cv_kfold_many_samples.png}
+
+\tiny \href{https://colab.research.google.com/drive/1vNfUR9I0NHz2bBvDH-23Ekmld71Abv47?usp=sharing}{code example}
+\end{frame}
+
+
+
+\begin{frame}{Hold-out Validation (Single Split)}
+\footnotesize
+
+\begin{itemize}
+  \item Split data \emph{once} into \textbf{train} / \textbf{validation} / \textbf{test}
+        (e.g.\ 70/15/15 or 60/20/20).
+  \item Train on \textbf{train}; tune hyperparameters/thresholds on \textbf{validation};
+        report final performance on \textbf{test (once)}.
+\end{itemize}
+
+\textbf{Pros}
+\begin{itemize}
+  \item Simple and fast (only one fit per model/setting).
+  \item Works well when the dataset is large.
+  \item Easy to keep a clean, untouched test set.
+\end{itemize}
+
+\textbf{Cons}
+\begin{itemize}
+  \item Higher variance estimate — results depend on the particular split.
+  \item With limited data, you may waste samples that could help training.
+\end{itemize}
+
+
+\tiny \href{https://colab.research.google.com/drive/1vNfUR9I0NHz2bBvDH-23Ekmld71Abv47?usp=sharing}{code example}
+\end{frame}
+
+
+\section{Preprocessing}
+
+
+\begin{frame}{Preprocessing}
+\footnotesize
+\textbf{Why it matters}
+\begin{itemize}
+  \item Models assume comparable feature scales, no NaNs, and sensible encodings.
+  \item \textbf{Preprocessing must be trained \emph{only} on training data} and applied to val/test.
+\end{itemize}
+
+\textbf{Typical steps}
+\begin{itemize}
+  \item \textbf{Cleaning:} missing values, outliers, inconsistent categories.
+  \item \textbf{Scaling:} standardization/normalization/robust scaling.
+  \item \textbf{Encoding:} one-hot, ordinal, (careful) target encoding.
+  \item \textbf{Dimensionality reduction:} PCA, feature selection.
+\end{itemize}
+
+\textbf{Rule:} Implement preprocessing inside a \texttt{Pipeline} and evaluate with CV.
+\end{frame}
+
+
+\begin{frame}{Scaling \& Normalization}
+\footnotesize
+\textbf{Standardization} (z-score): 
+\[
+x' = \frac{x - \mu_{\text{train}}}{\sigma_{\text{train}}}
+\]
+\textbf{Min–max} to $[0,1]$: 
+\[
+x' = \frac{x - \min_{\text{train}}}{\max_{\text{train}} - \min_{\text{train}}}
+\]
+\textbf{Robust} to outliers:
+\[
+x' = \frac{x - \text{median}_{\text{train}}}{\text{IQR}_{\text{train}}}
+\]
+
+\medskip
+\textbf{Tips}
+\begin{itemize}
+  \item Tree-based models usually \emph{don’t} need scaling; linear/SVM/kNN/logistic \emph{do}.
+  \item \textbf{Fit} scalers on train folds only; \textbf{transform} val/test.
+  \item Min-max can be replaced with some percentile from top and bottom - more robust.
+\end{itemize}
+
+\tiny \href{https://colab.research.google.com/drive/1x04hTzCchNf3cBm7LtCMBFUR0x4vptZC?usp=sharing}{code example}
+
+\end{frame}
+
+
+
+\begin{frame}{Missing Values \& Outliers}
+\footnotesize
+\textbf{Imputation (replacement of missing)}
+\begin{itemize}
+  \item Simple: mean/median/most-frequent; add \textit{missingness indicator}.
+  \item Model-based: kNN imputer, iterative (MICE). Fit on training fold only.
+\end{itemize}
+
+\textbf{Outliers}
+\begin{itemize}
+  \item Prefer \textbf{robust scaling} or \textbf{winsorization} to blind removal.
+  \item If removing, do it \textbf{inside} each CV training fold to avoid leakage.
+\end{itemize}
+
+\textbf{Encodings}
+\begin{itemize}
+  \item \textbf{One-Hot} for nominal (watch high cardinality).
+  \item \textbf{Ordinal} only if order is meaningful.
+  \item \textbf{Target/mean encoding}: powerful but \textbf{must} be done with
+  CV-inside-train (out-of-fold averages) to prevent leakage.
+\end{itemize}
+
+\end{frame}
+
+
+\begin{frame}{Recap Quiz I — Concepts \& Splits}
+\footnotesize
+\begin{enumerate}
+  \item What is the difference between \textbf{empirical risk} and \textbf{expected (population) risk}, and which one do we ultimately care about?
+  \item Why must the \textbf{test set} be used exactly once? What goes wrong if you “peek”?
+  \item Explain the roles of \textbf{train}, \textbf{validation}, and \textbf{test} in one sentence each.
+  \item Give two examples of \textbf{data leakage}. How would you prevent each one?
+  \item When should you use \textbf{Stratified} vs.\ \textbf{Group}-aware?
+  \item In $k$-fold CV, what happens (pros/cons) when you \textbf{increase $k$}?
+  \item Which models \textbf{need scaling} and which typically don’t? Give examples.
+\end{enumerate}
+
+
+\end{frame}
+
+
+
+
+\begin{frame}{Recap Quiz II — Metrics \& Imbalance}
+\footnotesize
+\begin{enumerate}
+  \item When is \textbf{accuracy} misleading? Name two better metrics for rare positives.
+  \item \textbf{ROC AUC} vs. \textbf{PR AUC}: when do you prefer each, and why?
+  \item How to interpret \textbf{ROC AUC}?
+  \item Define \textbf{Precision}, \textbf{Recall}, and \textbf{$F_1$}. What trade-off does the threshold control?
+  \item Give one \textbf{oversampling} and one \textbf{undersampling} technique. Where in CV do they belong?
+  \item For multiclass, explain \textbf{micro} vs.\ \textbf{macro} vs.\ \textbf{weighted} averaging.
+\end{enumerate}
+
+\end{frame}
+
+
+\end{document}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

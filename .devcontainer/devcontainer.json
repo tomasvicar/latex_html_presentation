@@ -10,7 +10,8 @@
         "ms-python.vscode-pylance",
         "James-Yu.latex-workshop",
         "GitHub.copilot",
-        "GitHub.copilot-chat"
+        "GitHub.copilot-chat",
+        "openai.chatgpt"
       ],
       "settings": {
         "locale": "en"
@@ -18,5 +19,12 @@
     }
   },
   "postCreateCommand": "uv sync && latexmk -v && pdflatex --version",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "L2 HTML presentation",
+      "onAutoForward": "openBrowser"
+    }
+  },
   "remoteUser": "vscode"
 }
